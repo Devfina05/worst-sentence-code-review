@@ -123,18 +123,32 @@ def verify(path):
     except UnicodeDecodeError as exc:
         return False, [f"not valid UTF-8: {exc}"]
     stripped = text.strip()
-    if not (1 <= len(text.rstrip("\n")) <= 280):
+    body = text.rstrip("\n")
+    if not (1 <= len(body) <= 280):
         problems.append(
-            f"length {len(text.rstrip(chr(10)))} chars, gate needs 1-280"
+            f"length {len(body)} chars, gate needs 1-280"
         )
     if not stripped:
         problems.append("entry is only white space")
     if "\n" in stripped:
         problems.append("entry is more than one line")
+    if text != body + "\n":
+        problems.append("entry must be exactly one line plus one trailing newline")
     winner, _ = pick_winner()
     if stripped != winner:
         problems.append("entry does not match the selected winner")
     return (not problems), problems
+
+
+def list_candidates():
+    """Print every candidate with its score, best first, for review."""
+    ranked = sorted(
+        ((score(line), line) for line in CANDIDATES),
+        key=lambda item: (-item[0], CANDIDATES.index(item[1])),
+    )
+    for rank, (points, line) in enumerate(ranked, start=1):
+        print(f"{rank}. [{points:>2}] ({len(line)} chars) {line}")
+    return 0
 
 
 def main(argv=None):
@@ -149,7 +163,14 @@ def main(argv=None):
         "--verify", action="store_true",
         help="check the written entry against the gate instead of writing it",
     )
+    parser.add_argument(
+        "--list", action="store_true",
+        help="print all candidates ranked by score instead of writing the entry",
+    )
     args = parser.parse_args(argv)
+
+    if args.list:
+        return list_candidates()
 
     if args.verify:
         ok, problems = verify(args.output)
